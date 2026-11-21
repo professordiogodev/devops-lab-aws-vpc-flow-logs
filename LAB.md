@@ -31,11 +31,17 @@ Fork this repository, clone your fork, and build the network:
 ./setup.sh
 ```
 
+Everyone on the course shares one AWS account, so every name and tag carries **your handle** (your IAM user name, shortened). Print it once and keep it in `$H`; wherever this page says `<handle>`, use that word. Never touch a resource that carries someone else's:
+
+```bash
+H=$(bash .lab/handle.sh); echo $H
+```
+
 You get one VPC `10.50.0.0/16` with the **client** (`10.50.1.10`) and the **service** (`10.50.1.20`, listens on port **8080**). The client writes the result of its call on **its own tags**: `call` is `ok` or `fail`, and `call-checked` is the time of the last try. Give it two minutes to install its little script, then watch it:
 
 ```bash
-aws ec2 describe-tags --filters Name=resource-type,Values=instance Name=key,Values=call \
-  --query 'Tags[].[ResourceId,Value]' --output text
+aws ec2 describe-instances --filters Name=tag:student,Values=$H Name=tag:Name,Values=flowlab-client Name=instance-state-name,Values=running \
+  --query 'Reservations[].Instances[].Tags[?Key==`call`].Value' --output text
 ```
 
 > **Think** `fail` tells you that something is wrong. It does not tell you *where*: the service could be down, the route missing, the client unable to resolve a name, or a firewall could be saying no. List two ways to find out without logging in to either server. We will use the one that works on any network.
@@ -46,8 +52,8 @@ aws ec2 describe-tags --filters Name=resource-type,Values=instance Name=key,Valu
 
 A flow log needs three things: **what** to watch (the VPC), **where** to write (a log group) and **who** does the writing (an IAM role the Flow Logs service assumes).
 
-1. Create a CloudWatch **log group** for it, named `/clippy/flowlab` (or starting with that), set a **retention** of 7 days on it (logs kept forever are logs paid for forever) and tag it `lab=aws-vpc-flow-logs`. Teardown finds your resources by that tag.
-2. Create the IAM **role**, named `clippy-flowlab-<something>`. Its trust policy lets `vpc-flow-logs.amazonaws.com` assume it; its permissions allow only the `logs:` actions the service needs (`CreateLogStream`, `PutLogEvents`, `DescribeLogStreams`), **on your log group only**. No wildcards. Tag the role `lab=aws-vpc-flow-logs` too.
+1. Create a CloudWatch **log group** for it, named `/clippy/flowlab-<handle>`, set a **retention** of 7 days on it (logs kept forever are logs paid for forever) and tag it `lab=aws-vpc-flow-logs` and `student=<handle>`. Teardown finds your resources by the name and the tags.
+2. Create the IAM **role**, named `clippy-flowlab-<handle>-<something>`. Its trust policy lets `vpc-flow-logs.amazonaws.com` assume it; its permissions allow only the `logs:` actions the service needs (`CreateLogStream`, `PutLogEvents`, `DescribeLogStreams`), **on your log group only**. No wildcards. Tag the role `lab=aws-vpc-flow-logs` and `student=<handle>` too.
 3. Create the **flow log** on the VPC. Log **ALL** traffic (not only rejected: you will want the accepted version for comparison), use a **custom format** that includes at least the network interface, the source and destination address, the destination port and the action, and set the **maximum aggregation interval to 60 seconds**.
 
 ```bash
@@ -84,7 +90,7 @@ aws logs get-query-results --query-id <the id it printed>
 Find the client's calls (add `interfaceId` to the fields: the same call appears on the *client's* network interface as `ACCEPT`, its packet left, and on the *service's* as `REJECT`, the packet was not let in. Which side is the evidence of the fault?). What does the `action` column say? Which destination port are they going to? Now compare it with what the **service's security group** allows:
 
 ```bash
-aws ec2 describe-security-groups --filters Name=tag:Name,Values=flowlab-service \
+aws ec2 describe-security-groups --filters Name=tag:student,Values=$H Name=tag:Name,Values=flowlab-service \
   --query 'SecurityGroups[].IpPermissions'
 ```
 

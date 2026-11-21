@@ -29,14 +29,19 @@ def finish():
 
 acct = subprocess.check_output(["aws", "sts", "get-caller-identity", "--query", "Account", "--output", "text"]).decode().strip()
 print("Account %s, region %s" % (acct, subprocess.run(["aws", "configure", "get", "region"], capture_output=True, text=True).stdout.strip() or "us-east-1"))
-F = "Name=tag:lab,Values=" + L
-vpcs = (aws("ec2", "describe-vpcs", "--filters", F) or {}).get("Vpcs", [])
+try:
+    H = subprocess.check_output(["bash", ".lab/handle.sh"], stderr=subprocess.STDOUT, text=True).strip()
+except subprocess.CalledProcessError as e:
+    print(e.output.strip()); sys.exit(1)
+print("Your handle: %s (the checks look only at resources tagged student=%s)" % (H, H))
+F = ["Name=tag:lab,Values=" + L, "Name=tag:student,Values=" + H]
+vpcs = (aws("ec2", "describe-vpcs", "--filters", *F) or {}).get("Vpcs", [])
 check("the lab network exists (run ./setup.sh)", len(vpcs) == 1)
 if not vpcs:
     finish()
 vid = vpcs[0]["VpcId"]
 ins = {}
-for r in (aws("ec2", "describe-instances", "--filters", F, "Name=instance-state-name,Values=running") or {}).get("Reservations", []):
+for r in (aws("ec2", "describe-instances", "--filters", *F, "Name=instance-state-name,Values=running") or {}).get("Reservations", []):
     for i in r["Instances"]:
         t = {x["Key"]: x["Value"] for x in i.get("Tags", [])}
         ins[t.get("Name")] = (i, t)
@@ -58,17 +63,17 @@ check("aggregation interval is 60 seconds (so this lab does not wait 10 minutes)
 lg = fl.get("LogGroupName")
 groups = (aws("logs", "describe-log-groups", "--log-group-name-prefix", lg) or {}).get("logGroups", []) if lg else []
 grp = next((g for g in groups if g["logGroupName"] == lg), None)
-check("the log group name starts with /clippy/flowlab (teardown finds it by name)", (lg or "").startswith("/clippy/flowlab"))
+check("the log group name starts with /clippy/flowlab-%s (teardown finds it by name)" % H, (lg or "").startswith("/clippy/flowlab-" + H))
 check("the log group exists and keeps logs for a set number of days (not forever)", bool(grp) and "retentionInDays" in grp)
 tg = {}
 if grp:
     tg = (aws("logs", "list-tags-for-resource", "--resource-arn", grp["arn"].rstrip(":*")) or {}).get("tags", {})
-check("the log group is tagged lab=%s (teardown finds it by the tag)" % L, tg.get("lab") == L)
+check("the log group is tagged lab=%s and student=%s (teardown finds it by the tags)" % (L, H), tg.get("lab") == L and tg.get("student") == H)
 role_arn = fl.get("DeliverLogsPermissionArn", "")
 rname = role_arn.split("/")[-1]
 role = (aws("iam", "get-role", "--role-name", rname) or {}).get("Role") if rname else None
 rtags = {t["Key"]: t["Value"] for t in (role or {}).get("Tags", [])}
-check("the delivery role is tagged lab=%s and its name starts with clippy-flowlab" % L, rtags.get("lab") == L and rname.startswith("clippy-flowlab"))
+check("the delivery role is tagged lab=%s and student=%s and its name starts with clippy-flowlab-%s" % (L, H, H), rtags.get("lab") == L and rtags.get("student") == H and rname.startswith("clippy-flowlab-" + H))
 trust = json.dumps((role or {}).get("AssumeRolePolicyDocument", {}))
 check("only the flow logs service can assume the delivery role", "vpc-flow-logs.amazonaws.com" in trust and "ec2.amazonaws.com" not in trust)
 acts, res = [], []
