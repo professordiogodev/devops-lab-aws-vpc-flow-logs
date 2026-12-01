@@ -1,16 +1,14 @@
 # LAB | VPC Flow Logs: The Call That Never Arrives
 
+**In short:** one server calls another and every call times out, with no error anywhere. You turn on VPC Flow Logs, which record every connection the network allowed or blocked, find the blocked one and fix the rule.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| a client server whose calls to a service server always fail | flow logs that show the call turning from `REJECT` to `ACCEPT` after your fix, and a clean teardown |
+
 ## The situation
 
-**Case file 0412 - "The call that never arrives"**
-
-*Exhibit A.* Two servers in the same subnet. The client calls the service every 15 seconds. Every call fails.
-
-*Exhibit B.* The EC2 console shows both running. Nothing in the application logs says anything useful: the call just waits and times out.
-
-*Exhibit C.* A timeout means a packet vanished somewhere, and in the cloud you cannot run `tcpdump` on the network between two servers.
-
-What you *can* do is ask AWS to write down **every connection the network accepted or rejected**. That is **VPC Flow Logs**. You turn them on, question CloudWatch Logs Insights, identify the exact rejected connection and fix the one wrong rule.
+Two servers in the same subnet. The client calls the service every 15 seconds and every call times out. Both servers are running, and the application logs say nothing useful. In the cloud you cannot watch the network cable, but you can ask AWS to write down every connection it accepted or rejected, and look for the **evidence** there.
 
 > **Your mission**
 > - Build the broken scene and confirm the client reports `call=fail`
