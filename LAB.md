@@ -22,6 +22,19 @@ Two servers in the same subnet. The client calls the service every 15 seconds an
 
 ---
 
+## Words you will meet
+
+| Word | In plain words |
+|------|----------------|
+| **VPC flow log** | a record, written by the network, of every connection that was accepted or rejected |
+| **ACCEPT / REJECT** | the network let the packet through / blocked it |
+| **network interface** | the virtual network card of a server. Flow records are written per interface |
+| **CloudWatch Logs** | AWS's place to keep logs. A **log group** is a folder of them, with a retention period |
+| **Logs Insights** | a small query language to search a log group (`filter`, `stats`, `sort`) |
+| **security group** | the firewall of a server. A missing rule means the packet is rejected silently |
+
+---
+
 ## Part 0 - Set the scene
 
 Fork this repository, clone your fork, and build the network:
@@ -60,6 +73,37 @@ aws ec2 create-flow-logs --help | less
 ```
 
 The default aggregation interval is 10 minutes, which is cheaper and much slower. For finding a fault you want the faster one.
+
+<details>
+<summary>Show the two role documents and the flow log command</summary>
+
+Trust policy (who may be the role) and permission policy (what it may do, on your log group only):
+
+```json
+{ "Version": "2012-10-17",
+  "Statement": [ { "Effect": "Allow", "Principal": { "Service": "vpc-flow-logs.amazonaws.com" }, "Action": "sts:AssumeRole" } ] }
+```
+
+```json
+{ "Version": "2012-10-17",
+  "Statement": [ { "Effect": "Allow",
+                   "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+                   "Resource": "arn:aws:logs:<region>:<account id>:log-group:/clippy/flowlab-<handle>:*" } ] }
+```
+
+Create the role with `aws iam create-role --assume-role-policy-document file://trust.json`, attach the permissions with `aws iam put-role-policy`, then:
+
+```bash
+aws ec2 create-flow-logs --resource-type VPC --resource-ids <vpc id> --traffic-type ALL \
+  --log-destination-type cloud-watch-logs --log-group-name /clippy/flowlab-$H \
+  --deliver-logs-permission-arn <the role ARN> --max-aggregation-interval 60 \
+  --log-format '${interface-id} ${srcaddr} ${dstaddr} ${dstport} ${action}' \
+  --tag-specifications 'ResourceType=vpc-flow-log,Tags=[{Key=lab,Value=aws-vpc-flow-logs},{Key=student,Value=<handle>}]'
+```
+
+The `${...}` words are the fields to record; keep the single quotes so the shell does not touch them. (If the role was created seconds ago, wait ten seconds before the last command.)
+
+</details>
 
 > **Predict** The flow log is attached to the VPC, but the records are written per *network interface*. When the client calls the service, how many records do you expect: one per call, one per interface, or something else? Write your guess, then check in Part 2.
 
