@@ -60,6 +60,8 @@ Two servers in the same subnet. The client calls the service every 15 seconds an
 
 ## Part 0 - Set the scene
 
+First check your Region: run `aws configure get region`. It should print `us-east-1`; if not, run `aws configure set region us-east-1`. Flow logs, the log group and teardown all work in that one Region.
+
 Fork this repository, clone your fork, and build the network:
 
 ```bash
@@ -140,7 +142,7 @@ Check that it works: `aws ec2 describe-flow-logs` must say `ACTIVE` and `Deliver
 
 ## Part 2 - Ask the network what happened
 
-Wait two to three minutes, then open **CloudWatch > Logs Insights**, select your log group and ask:
+Wait two to three minutes, then open the console: **CloudWatch**, left-hand menu **Logs > Logs Insights**. In the box at the top choose your log group `/clippy/flowlab-<handle>`, make sure the time range (top right) covers the last 30 minutes, paste the query below and press **Run query**:
 
 ```text
 fields @timestamp, srcaddr, dstaddr, dstport, action
