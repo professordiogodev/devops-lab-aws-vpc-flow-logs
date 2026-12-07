@@ -45,6 +45,8 @@ Fork this repository, clone your fork, and build the network:
 ./setup.sh
 ```
 
+Run it **without** `sudo`.
+
 Everyone on the course shares one AWS account, so every name and tag carries **your handle** (your IAM user name, shortened). Print it once and keep it in `$H`; wherever this page says `<handle>`, use that word. Never touch a resource that carries someone else's:
 
 ```bash

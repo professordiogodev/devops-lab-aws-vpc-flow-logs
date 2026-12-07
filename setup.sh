@@ -4,6 +4,7 @@
 #   service  10.50.1.20   a tiny web service on port 8080
 # Somebody wrote the service's firewall in a hurry.
 set -u
+if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then echo "Run this without sudo: ./setup.sh (with sudo, the files it creates belong to root)." >&2; exit 1; fi
 cd "$(dirname "$0")"
 STUDENT=$(bash .lab/handle.sh) || exit 1
 aws sts get-caller-identity >/dev/null 2>&1 || { echo "No working AWS credentials." >&2; exit 1; }
