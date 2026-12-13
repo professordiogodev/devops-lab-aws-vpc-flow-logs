@@ -6,6 +6,9 @@
 | **Cost** | a few cents (two small servers for an hour) |
 | **You need** | An AWS administrator user, the AWS CLI v2 configured for it, Python 3 and a terminal |
 
+> [!TIP]
+> **Read this the day before:** [`before.pdf`](before.pdf) is one page with the problem, the steps, the key ideas and the traps of this lab. It takes five minutes.
+
 ## How this lab works
 
 1. **Fork** this repository to your own GitHub account (button at the top right).
@@ -28,7 +31,7 @@
 
 ## 🎬 The situation
 
-<p align="center"><img src="assets/gifs/situation.gif?v=d6d7f027" width="300" alt="A packet travelling between two servers and being rejected"></p>
+<p align="center"><img src="assets/gifs/situation.gif?v=70347dbb" width="300" alt="A packet travelling between two servers and being rejected"></p>
 
 Two servers in the same subnet. The client calls the service every 15 seconds and every call times out. Both servers are running, and the application logs say nothing useful. In the cloud you cannot watch the network cable, but you can ask AWS to write down every connection it accepted or rejected, and look for the **evidence** there.
 
